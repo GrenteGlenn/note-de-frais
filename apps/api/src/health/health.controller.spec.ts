@@ -1,5 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { HealthCheckService, PrismaHealthIndicator } from '@nestjs/terminus';
 import { HealthController } from './health.controller.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('HealthController', () => {
   let controller: HealthController;
@@ -7,6 +9,11 @@ describe('HealthController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [HealthController],
+      providers: [
+        { provide: HealthCheckService, useValue: { check: vi.fn() } },
+        { provide: PrismaHealthIndicator, useValue: { pingCheck: vi.fn() } },
+        { provide: PrismaService, useValue: {} },
+      ],
     }).compile();
 
     controller = module.get<HealthController>(HealthController);
