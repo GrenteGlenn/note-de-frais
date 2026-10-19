@@ -1,3 +1,10 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
 allowBuilds:
+  '@prisma/engines': true
+  better-sqlite3: set this to true or false
   esbuild: false
+  prisma: true
   workerd: false
