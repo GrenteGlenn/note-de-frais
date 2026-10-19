@@ -2,17 +2,13 @@
   Warnings:
 
   - You are about to drop the `Organization` table. If the table is not empty, all the data it contains will be lost.
-  - You are about to drop the `User` table. If the table is not empty, all the data it contains will be lost.
 
 */
--- DropForeignKey
-ALTER TABLE "User" DROP CONSTRAINT "User_organizationId_fkey";
+-- CreateEnum
+CREATE TYPE "Role" AS ENUM ('EMPLOYEE', 'MANAGER', 'ADMIN');
 
 -- DropTable
 DROP TABLE "Organization";
-
--- DropTable
-DROP TABLE "User";
 
 -- CreateTable
 CREATE TABLE "organization" (
