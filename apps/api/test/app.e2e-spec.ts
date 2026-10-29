@@ -3,11 +3,14 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { resetDatabase } from './test-database.js';
 
 describe('Health (intégration)', () => {
   let app: INestApplication<App>;
 
-  beforeEach(async () => {
+  // Start app before running tests
+  beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -16,19 +19,24 @@ describe('Health (intégration)', () => {
     await app.init();
   });
 
-  it('GET /health répond 200 quand la base est joignable', async () => {
+  // Before each test, reset the database
+  beforeEach(async () => {
+    await resetDatabase(app.get(PrismaService));
+  });
+
+  // One time after all tests, close the app and connection to the database
+  afterAll(async () => {
+    await app.close();
+  });
+
+   it('GET /health répond 200 quand la base est joignable', async () => {
     const response = await request(app.getHttpServer())
       .get('/health')
       .expect(200);
-      
-    // check if the response body contains the expected health status
+
     expect(response.body).toMatchObject({
       status: 'ok',
       info: { database: { status: 'up' } },
     });
-  });
-
-  afterEach(async () => {
-    await app.close();
   });
 });

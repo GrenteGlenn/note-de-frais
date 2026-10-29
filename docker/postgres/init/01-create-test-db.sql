@@ -1,0 +1,1 @@
+CREATE DATABASE note_de_frais_test;
