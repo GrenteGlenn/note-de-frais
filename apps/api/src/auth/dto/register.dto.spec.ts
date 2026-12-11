@@ -53,7 +53,7 @@ describe('registerSchema',() => {
     });
 
     it('reject a payload without organizationName', () => {
-        const {organizationName, ...withoutOrg} = valid;
+        const { organizationName: _organisationName, ...withoutOrg} = valid;
         const result = registerSchema.safeParse(withoutOrg);
         expect(result.success).toBe(false);
     });
