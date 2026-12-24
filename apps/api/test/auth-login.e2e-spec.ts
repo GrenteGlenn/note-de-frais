@@ -7,9 +7,16 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { resetDatabase } from './test-database.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from '../src/auth/auth.constants.js';
 import { JwtService } from '@nestjs/jwt';
+import { getStorageToken } from '@nestjs/throttler';
+import { ResettableThrottlerStorage } from './test-throttler.js';
+import {
+  LOGIN_THROTTLE,
+  REGISTER_THROTTLE,
+} from '../src/auth/auth.constants.js';
 
 describe('POST /auth/login (intégration)', () => {
   let app: INestApplication<App>;
+  const throttlerStorage = new ResettableThrottlerStorage();
 
   const account = {
     email: 'bob@example.com',
@@ -24,7 +31,10 @@ describe('POST /auth/login (intégration)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(getStorageToken())
+      .useValue(throttlerStorage)
+      .compile();
 
     app = moduleFixture.createNestApplication();
     await app.init();
@@ -36,6 +46,8 @@ describe('POST /auth/login (intégration)', () => {
   // Before each test, start from a database containing only this account
   beforeEach(async () => {
     await resetDatabase(app.get(PrismaService));
+    throttlerStorage.reset();
+
     const response = await request(app.getHttpServer())
       .post('/auth/register')
       .send(account)
@@ -128,5 +140,36 @@ describe('POST /auth/login (intégration)', () => {
     ],
   ])('refuse %s avec 400', async (_label, body) => {
     await login(body).expect(400);
+  });
+
+  it('block login with 429 after too many attempts', async () => {
+    const wrong = { email: account.email, password: 'wrongpassword12345' };
+    for (let i = 0; i < LOGIN_THROTTLE.limit; i++) {
+      await login(wrong).expect(401);
+    }
+
+    const blocked = await login(wrong).expect(429);
+    // The client is told to wait for the 15 min block, in seconds
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(14 * 60);
+
+    // Blocked even with the right password: no information leaks
+    await login({ email: account.email, password: account.password }).expect(
+      429,
+    );
+  });
+
+  it('block register with 429 after too many sign-ups', async () => {
+    // beforeEach already used one sign-up
+    for (let i = 1; i < REGISTER_THROTTLE.limit; i++) {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ ...account, email: `user${i}@example.com` })
+        .expect(201);
+    }
+
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({ ...account, email: 'one-too-many@example.com' })
+      .expect(429);
   });
 });
